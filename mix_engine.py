@@ -31,11 +31,9 @@ class FFmpegMixEngine:
             (step.outgoing, step.incoming) for step in plan.transitions
         ):
             raise ValueError("전환 계획과 곡 순서가 일치하지 않습니다.")
-        seconds = plan.transitions[0].seconds
-        if not isfinite(seconds) or seconds <= 0:
+        seconds = tuple(step.seconds for step in plan.transitions)
+        if any(not isfinite(s) or s <= 0 for s in seconds):
             raise ValueError("크로스페이드 길이는 0초보다 커야 합니다.")
-        if any(step.seconds != seconds for step in plan.transitions):
-            raise ValueError("FFmpeg 내보내기는 모든 전환에 같은 길이를 사용합니다.")
         if any(song_id not in catalog for song_id in plan.order):
             raise ValueError("전환 계획의 곡을 찾을 수 없습니다.")
         return create_mix([catalog[song_id]["path"] for song_id in plan.order], seconds, str(output))

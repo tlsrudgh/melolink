@@ -1,14 +1,14 @@
 # MeloLink
 
-MeloLink는 로컬 MP3/WAV 음악의 특성을 분석하고, 곡 사이의 자연스러운 연결 순서를 추천한 뒤 연속 믹스를 만드는 2인 팀 프로젝트입니다. 현재 A 파트의 음악 분석과 재생 순서 추천을 제공합니다.
+MeloLink는 로컬 MP3/WAV의 추천 순서를 정하고, 브라우저에서 곡 사이를 크로스페이드하며 재생합니다. 프로젝트 개요와 구현 현황은 [melolink.md](melolink.md)에 있습니다.
 
 ## 역할 구분
 
 - **A 파트(현재 구현):** 오디오 로딩, BPM·RMS·MFCC·온셋 강도 추출, 전체/시작/끝 구간 분석
 - **A 파트(현재 구현):** 곡 간 연결 적합도 계산, 재생 순서 최적화, 추천 결과 반환
-- **B 파트(미구현):** Streamlit UI, 크로스페이드, 오디오 믹싱, 결과 파일 출력
+- **앱:** Streamlit UI, Web Audio 재생, 크로스페이드, 선택적 WAV 출력
 
-`src/melolink/analysis`와 `src/melolink/mixing`을 경계로 두 파트를 분리했습니다. `mixing`은 통합 위치만 예약했으며 B 기능은 포함하지 않습니다.
+루트의 `melolink/analysis/` 패키지를 앱과 분석 CLI가 공유합니다. FFmpeg와 ffprobe를 설치한 뒤 저장소 루트에서 `python -m streamlit run app.py`로 앱을 실행합니다.
 
 ## 개발 환경 설정
 

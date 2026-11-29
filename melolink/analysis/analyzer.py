@@ -15,6 +15,7 @@ SUPPORTED_EXTENSIONS = {".mp3", ".wav"}
 DEFAULT_SEGMENT_SECONDS = 10.0
 DEFAULT_SAMPLE_RATE = 22_050
 DEFAULT_MFCC_COUNT = 13
+RMS_HOP_SAMPLES = 512
 
 
 class AudioAnalysisError(Exception):
@@ -51,7 +52,7 @@ def _float_list(values: np.ndarray) -> list[float]:
 def _analyze_region(y: np.ndarray, sample_rate: int, n_mfcc: int) -> dict[str, Any]:
     """Analyze one non-empty waveform region and return JSON-safe features."""
     # Centering permits analysis of clips shorter than the normal FFT window.
-    rms = librosa.feature.rms(y=y, center=True)[0]
+    rms = librosa.feature.rms(y=y, hop_length=RMS_HOP_SAMPLES, center=True)[0]
     mfcc = librosa.feature.mfcc(y=y, sr=sample_rate, n_mfcc=n_mfcc)
     onset = librosa.onset.onset_strength(y=y, sr=sample_rate)
     tempo = librosa.feature.tempo(onset_envelope=onset, sr=sample_rate)
@@ -60,6 +61,7 @@ def _analyze_region(y: np.ndarray, sample_rate: int, n_mfcc: int) -> dict[str, A
         "duration_seconds": _finite_float(len(y) / sample_rate),
         "tempo_bpm": _finite_float(tempo[0]) if tempo.size else 0.0,
         "rms": {
+            "hop_samples": RMS_HOP_SAMPLES,
             "mean": _finite_float(np.mean(rms)),
             "std": _finite_float(np.std(rms)),
             "values": _float_list(rms),

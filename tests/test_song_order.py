@@ -81,6 +81,77 @@ class SongOrderAppTests(unittest.TestCase):
         self.assertFalse(self.app.get("download_button"))
         self.assertTrue(all(button.disabled for button in self.app.button))
 
+    def test_comparison_keeps_choice_for_each_directed_pair(self):
+        self.uploads.append(audio_upload("c", 8000))
+        self.app.run()
+        next(c for c in self.app.checkbox if c.label == "곡별 크로스페이드 길이 추천").check().run()
+        self.app.radio[0].set_value("고정").run()
+        next(s for s in self.app.selectbox if s.label == "비교할 전환").select(1).run()
+        self.assertEqual(self.app.radio[0].value, "추천")
+        self.click("믹스 만들기")
+        lengths = self.app.session_state.mix_settings[-1]
+        self.assertEqual(lengths[0], 5)
+        self.assertLess(lengths[1], 5)
+        next(s for s in self.app.selectbox if s.label == "비교할 전환").select(0).run()
+        self.assertEqual(self.app.radio[0].value, "고정")
+
+    def test_adjustment_audition_and_commit_are_scoped_to_pair(self):
+        import web_preview
+        self.uploads.append(audio_upload("c", 8000))
+        with patch.object(web_preview, "render_preview", wraps=web_preview.render_preview) as player:
+            self.app.run()
+            next(c for c in self.app.checkbox if c.label == "곡별 크로스페이드 길이 추천").check().run()
+            def lengths():
+                return [edge.seconds for edge in player.call_args.args[0].transitions]
+            original = lengths()
+            self.app.number_input[0].set_value(2.3).run()
+            self.assertEqual(lengths(), original)
+            self.assertEqual(player.call_args.kwargs["comparison"]["recommended"], original[0])
+            self.assertEqual(player.call_args.kwargs["comparison"]["adjusted"], 2.3)
+            self.app.radio[0].set_value("조정").run()
+            self.assertEqual(lengths(), [2.3, original[1]])
+            self.app.number_input[0].set_value(2.5).run()
+            self.assertEqual(lengths()[0], 2.3)
+            self.click("새 조정값 적용")
+            next(s for s in self.app.selectbox if s.label == "비교할 전환").select(1).run()
+            self.assertEqual(lengths(), [2.5, original[1]])
+            self.click("믹스 만들기")
+            self.assertEqual(self.app.session_state.mix_settings[-1], tuple(lengths()))
+            next(s for s in self.app.selectbox if s.label == "비교할 전환").select(0).run()
+            self.assertEqual(self.app.number_input[0].value, 2.5)
+            self.app.radio[0].set_value("추천").run()
+            self.assertEqual(lengths(), original)
+
+    def check_shared_part_a(self, length_first):
+        import melolink.analysis as part_a
+        self.uploads.extend([audio_upload("c", 8000), audio_upload("copy-a", 1000)])
+        self.app.run()
+        def lengths():
+            next(c for c in self.app.checkbox if c.label == "곡별 크로스페이드 길이 추천").check().run(timeout=90)
+            self.assertFalse(self.app.error)
+            self.assertFalse(self.app.exception)
+            self.assertTrue(self.app.radio)
+        def order():
+            next(b for b in self.app.button if b.label == "자동 추천 순서 적용").click().run(timeout=90)
+            self.assertTrue(self.app.success)
+        first, second = (lengths, order) if length_first else (order, lengths)
+        with patch.object(part_a, "analyze_audio", wraps=part_a.analyze_audio) as analyze, patch(
+                "song_analysis.analyze_song", side_effect=AssertionError("duplicate audio analysis")):
+            first()
+            calls = list(analyze.call_args_list)
+            self.assertEqual(len({c.args[0] for c in calls}), 3)
+            self.assertEqual(len(calls), 3)
+            second()
+            self.app.run()
+            self.assertFalse(self.app.exception)
+            self.assertEqual(analyze.call_args_list, calls)
+
+    def test_order_then_length_analyzes_each_song_once(self):
+        self.check_shared_part_a(False)
+
+    def test_length_then_order_analyzes_each_song_once(self):
+        self.check_shared_part_a(True)
+
     def test_valid_provider_output_is_applied_and_no_change_keeps_mix(self):
         def provider(songs):
             self.assertEqual(songs["a"]["name"], songs["b"]["name"])

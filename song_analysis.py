@@ -14,7 +14,7 @@ SAMPLE_RATE = 8000
 
 @dataclass(frozen=True)
 class AnalysisSettings:
-    rms_window_seconds: int = 5
+    rms_window_seconds: float = 5
 
 
 @dataclass(frozen=True)
@@ -31,6 +31,8 @@ class SongAnalysis:
     segments: tuple[SegmentFeatures, ...] = ()
     beat_times: tuple[float, ...] | None = None
     analysis_version: int = ANALYSIS_VERSION
+    start_segments: tuple[SegmentFeatures, ...] = ()
+    end_segments: tuple[SegmentFeatures, ...] = ()
 
 
 def analyze_song(song_id: SongID, song: UploadedSong, settings: AnalysisSettings) -> SongAnalysis:
@@ -40,7 +42,7 @@ def analyze_song(song_id: SongID, song: UploadedSong, settings: AnalysisSettings
         "ffmpeg", "-v", "error", "-nostdin", "-i", song["path"],
         "-map", "0:a:0", "-ac", "1", "-ar", str(SAMPLE_RATE), "-f", "s16le", "pipe:1",
     ]
-    chunk_size = SAMPLE_RATE * settings.rms_window_seconds * 2
+    chunk_size = max(1, round(SAMPLE_RATE * settings.rms_window_seconds)) * 2
     segments = []
     frames = 0
     with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as process:

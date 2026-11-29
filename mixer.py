@@ -1,6 +1,7 @@
 import subprocess
 import tempfile
 from pathlib import Path
+from math import isfinite
 
 
 # 곡 2개 크로스 페이드 생성
@@ -71,7 +72,7 @@ def get_audio_duration(file_path: str) -> float:
 # 여러 곡 크로스페이드 생성
 def create_mix(
     song_paths: list[str],
-    crossfade_seconds: float = 10.0,
+    crossfade_seconds: float | tuple[float, ...] = 10.0,
     output_path: str = "output/mix.wav",
 ) -> Path:
     """여러 곡을 순차적으로 크로스페이드하여 WAV 파일로 생성한다."""
@@ -79,16 +80,17 @@ def create_mix(
     if len(song_paths) < 2:
         raise ValueError("음악 파일이 최소 2개 필요합니다.")
 
-    if crossfade_seconds <= 0:
+    fades = crossfade_seconds if isinstance(crossfade_seconds, tuple) else (crossfade_seconds,) * (len(song_paths) - 1)
+    if len(fades) != len(song_paths) - 1 or any(not isfinite(s) or s <= 0 for s in fades):
         raise ValueError("크로스페이드 길이는 0초보다 커야 합니다.")
 
     songs = [Path(path) for path in song_paths]
 
-    for song in songs:
+    for i, song in enumerate(songs):
         if not song.is_file():
             raise FileNotFoundError(f"파일을 찾을 수 없습니다: {song}")
 
-        if get_audio_duration(str(song)) <= crossfade_seconds:
+        if get_audio_duration(str(song)) <= max(fades[max(i - 1, 0):i + 1]):
             raise ValueError(
                 f"{song.name}: 크로스페이드 시간보다 길어야 합니다."
             )
@@ -118,7 +120,7 @@ def create_mix(
             create_crossfade(
                 first_song=current_mix,
                 second_song=str(next_song),
-                duration=crossfade_seconds,
+                duration=fades[i - 1],
                 output_path=str(next_output),
             )
 

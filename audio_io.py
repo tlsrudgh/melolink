@@ -20,7 +20,7 @@ def validate_audio(file_path: str) -> dict:
         "ffprobe", 
         "-v", "error",
         "-show_entries",
-        "format=duration:stream=codec_type",
+        "format=duration:format_tags=title:stream=index,codec_type:stream_disposition=attached_pic",
         "-of", "json",
         str(path),
     ]
@@ -61,6 +61,9 @@ def validate_audio(file_path: str) -> dict:
         "path": str(path),
         "duration": duration,
         "format": path.suffix.lower(),
+        "title": info["format"].get("tags", {}).get("title", "").strip(),
+        "cover_stream": next((s["index"] for s in info["streams"]
+                              if s.get("disposition", {}).get("attached_pic")), None),
     }
 
 #업로드한 음악 임시 저장
@@ -98,6 +101,17 @@ def save_uploaded_audio(uploaded_file, save_dir: str) -> dict:
 
     # 6. 업로드 파일 정보 반환
     audio_info["name"] = original_name
+    if audio_info.get("cover_stream") is not None:
+        cover = saved_path.with_suffix(".jpg")
+        try:
+            subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(saved_path),
+                            "-map", f'0:{audio_info["cover_stream"]}', "-frames:v", "1",
+                            "-vf", "scale=480:480:force_original_aspect_ratio=decrease", str(cover)],
+                           capture_output=True, check=True, timeout=10)
+            if cover.is_file() and cover.stat().st_size:
+                audio_info["cover"] = str(cover)
+        except (OSError, subprocess.SubprocessError):
+            pass  # Artwork is optional; keep the playable upload.
     return audio_info
  
 if __name__ == "__main__":

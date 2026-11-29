@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MeloLink · Howler 전환 테스트</title>
+<style>body{font:1rem/1.6 system-ui;max-width:38rem;margin:3rem auto;padding:0 1rem}label{display:block;margin:1rem 0}button{font:inherit;padding:.4rem 1rem}</style>
+<h1>두 곡 크로스페이드 테스트</h1>
+<p>첫 곡을 재생하고 마지막 1초 동안 다음 곡과 겹칩니다. 2초 이상인 MP3 또는 WAV를 선택하세요.</p>
+<form id="controls"><label>첫 곡 <input type="file" accept=".mp3,.wav" required></label>
+<label>다음 곡 <input type="file" accept=".mp3,.wav" required></label>
+<button id="play">재생</button> <button type="button" id="stop" disabled>정지</button></form>
+<p><output id="status" aria-live="polite"></output></p>
+<script src="howler.core.min.js"></script><script>
+const inputs = [...document.querySelectorAll('input')];
+const statusText = document.querySelector('output');
+let session;
+function finish(message) {
+  const run = session;
+  session = null;
+  if (run) {
+    clearInterval(run.timer);
+    run.sounds.forEach(sound => sound.unload());
+    run.urls.forEach(url => URL.revokeObjectURL(url));
+  }
+  inputs.forEach(input => input.disabled = false);
+  document.querySelector('#play').disabled = false;
+  document.querySelector('#stop').disabled = true;
+  statusText.textContent = message;
+}
+document.querySelector('#stop').onclick = () => finish('정지');
+document.querySelector('form').onsubmit = event => {
+  event.preventDefault();
+  if (session) return;
+  const files = inputs.map(input => input.files[0]);
+  const run = session = {sounds: [], urls: []};
+  inputs.forEach(input => input.disabled = true);
+  document.querySelector('#play').disabled = true;
+  document.querySelector('#stop').disabled = false;
+  function load(i) {
+    const url = URL.createObjectURL(files[i]);
+    run.urls.push(url);
+    const sound = new Howl({
+      src: [url], format: [files[i].name.split('.').pop().toLowerCase()], html5: true,
+      volume: i ? 0 : 1,
+      onloaderror: fail, onplayerror: fail
+    });
+    run.sounds.push(sound);
+    return sound;
+  }
+  function fail() { if (session === run) finish('음원을 읽거나 재생할 수 없습니다.'); }
+  statusText.textContent = '첫 곡 준비 중';
+  const first = load(0);
+  first.once('play', () => {
+    if (session !== run) return;
+    if (first.duration() < 2) return finish('첫 곡은 2초 이상이어야 합니다.');
+    statusText.textContent = files[0].name + ' 재생 중';
+    const second = load(1);
+    second.once('end', () => { if (session === run) finish('재생 완료'); });
+    run.timer = setInterval(() => {
+      if (second.state() !== 'loaded') return;
+      if (second.duration() < 2) return finish('다음 곡은 2초 이상이어야 합니다.');
+      if (first.playing() && first.duration() - first.seek() > 1) return;
+      clearInterval(run.timer);
+      second.once('play', () => {
+        if (session !== run) return;
+        const ms = first.playing() ? (first.duration() - first.seek()) * 1000 : 0;
+        if (ms > 0) {
+          first.fade(1, 0, ms);
+          second.fade(0, 1, ms);
+          statusText.textContent = '크로스페이드 중';
+          first.once('end', () => { if (session === run) statusText.textContent = files[1].name + ' 재생 중'; });
+        } else {
+          second.volume(1);
+          statusText.textContent = files[1].name + ' 재생 중';
+        }
+      });
+      second.play();
+    }, 20);
+  });
+  first.play();
+};
+</script></html>
