@@ -4,22 +4,22 @@
 
 ```text
 melolink_pr/
-├── app.py
-├── audio_io.py
-├── song_analysis.py
-├── recommendation.py          [연동]
-├── song_order.py
-├── transition_planner.py
-├── mix_engine.py
-├── mixer.py
-├── web_preview.py
+├── app.py                        [B]
+├── audio_io.py                   [B]
+├── song_analysis.py              [B]
+├── recommendation.py             [연동]
+├── song_order.py                 [B]
+├── transition_planner.py         [B]
+├── mix_engine.py                 [B]
+├── mixer.py                      [B]
+├── web_preview.py                [B]
 ├── requirements.txt           # Python 의존성 설치
 ├── melolink/
-│   ├── __init__.py             [A]
+│   ├── __init__.py               [A]
 │   └── analysis/
-│       ├── __init__.py         [A]
-│       ├── analyzer.py         [A]
-│       └── playlist.py         [A]
+│       ├── __init__.py           [A]
+│       ├── analyzer.py           [A]
+│       └── playlist.py           [A]
 └── poc/
     ├── howler/
     │   ├── howler.core.min.js
